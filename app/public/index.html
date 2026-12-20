@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PQ-402 Guard | Post-Quantum Agent Vault</title>
+  <style>
+    :root { --bg: #0b0f19; --card: #131a2b; --border: #24304d; --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --pq: #a855f7; --ok: #22c55e; --err: #ef4444; }
+    * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 24px; }
+    h1 { margin: 0; font-size: 1.4rem; }
+    .badge { font-size: 0.75rem; padding: 4px 10px; border-radius: 999px; background: rgba(168,85,247,0.15); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.4); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    .card h2 { margin: 0 0 12px; font-size: 1rem; color: var(--accent); }
+    .card.pq h2 { color: #d8b4fe; }
+    .stat { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 0.9rem; }
+    .stat:last-child { border-bottom: none; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; word-break: break-all; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 10px 0 4px; }
+    input[type="text"], input[type="number"] { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: #0b0f19; color: var(--text); }
+    .row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    button { flex: 1; padding: 10px 12px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; color: #fff; background: #0284c7; }
+    button:hover { opacity: 0.92; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.danger { background: #dc2626; }
+    button.pq-btn { background: #7e22ce; }
+    .log { background: #070a12; border: 1px solid var(--border); border-radius: 12px; padding: 16px; font-family: ui-monospace, monospace; font-size: 0.82rem; white-space: pre-wrap; max-height: 320px; overflow-y: auto; line-height: 1.45; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>PQ-402 Guard</h1>
+        <div style="color: var(--muted); font-size: 0.85rem; margin-top: 4px;">Hybrid Ed25519 Agent + NIST ML-DSA-44 Post-Quantum Policy Vault on Stellar Soroban</div>
+      </div>
+      <span class="badge">Stellar Testnet • Protocol 25</span>
+    </header>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2 style="margin:0;">Live Soroban Vault State</h2>
+        <button style="flex:0 0 auto; padding:6px 12px; font-size:0.8rem;" onclick="loadStatus()">Refresh</button>
+      </div>
+      <div style="margin-top: 10px;">
+        <div class="stat"><span>Vault Contract ID</span><span id="vaultId" class="mono">Loading...</span></div>
+        <div class="stat"><span>Per-Call Spend Limit</span><span id="perCallLimit" class="mono">-</span></div>
+        <div class="stat"><span>24h Daily Spend Limit</span><span id="dailyLimit" class="mono">-</span></div>
+        <div class="stat"><span>24h Cumulative Spent</span><span id="dailySpent" class="mono">-</span></div>
+        <div class="stat"><span>Circuit-Breaker Status</span><span id="paused" class="mono">-</span></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Autonomous Agent (Ed25519 x402)</h2>
+        <p style="font-size:0.85rem; color:var(--muted); margin:0 0 10px;">Executes HTTP 402 payment via 64B Ed25519 signature bounded by on-chain policy.</p>
+        <label>Payment Amount (stroops, 1 USDC = 10,000,000)</label>
+        <input id="payAmount" type="number" value="250000" />
+        <div class="row">
+          <button id="btnPay" onclick="agentPay(document.getElementById('payAmount').value)">Pay x402 API (Ed25519)</button>
+          <button id="btnOver" class="danger" onclick="agentPay('9999999')">Test Overspend Block</button>
+        </div>
+      </div>
+
+      <div class="card pq">
+        <h2>2. Vault Owner Governance (ML-DSA-44)</h2>
+        <p style="font-size:0.85rem; color:var(--muted); margin:0 0 10px;">Updates policy via 2,420B FIPS 204 ML-DSA-44 signature (<code>PQ402_GUARD_V1</code>).</p>
+        <label>Per-Call Limit (stroops)</label>
+        <input id="newPerCall" type="number" value="5000000" />
+        <label>Daily Limit (stroops)</label>
+        <input id="newDaily" type="number" value="20000000" />
+        <label style="display:flex; align-items:center; gap:8px; margin-top:10px; cursor:pointer;">
+          <input id="newPaused" type="checkbox" /> Emergency Pause Vault
+        </label>
+        <div class="row">
+          <button id="btnUpdate" class="pq-btn" onclick="ownerUpdate()">Update Policy (ML-DSA-44)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Live Execution & Verification Log</h2>
+      <div id="log" class="log">Ready. Click an action above to submit a Soroban Testnet transaction...</div>
+    </div>
+  </div>
+
+  <script>
+    const explorerBase = ["https://stellar", "expert/explorer/testnet/tx"].join(".");
+    const logEl = document.getElementById("log");
+
+    function log(msg, html = false) {
+      const time = new Date().toLocaleTimeString();
+      if (html) {
+        logEl.innerHTML += `\n[${time}] ${msg}`;
+      } else {
+        logEl.textContent += `\n[${time}] ${msg}`;
+      }
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function fmtUsdc(stroops) {
+      return `${Number(stroops).toLocaleString()} stroops (${(Number(stroops) / 1e7).toFixed(4)} USDC)`;
+    }
+
+    async function loadStatus() {
+      try {
+        const res = await fetch("/api/vault-status");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to fetch status");
+        document.getElementById("vaultId").textContent = data.vaultId;
+        document.getElementById("perCallLimit").textContent = fmtUsdc(data.perCallLimit);
+        document.getElementById("dailyLimit").textContent = fmtUsdc(data.dailyLimit);
+        document.getElementById("dailySpent").textContent = fmtUsdc(data.dailySpent);
+        const pEl = document.getElementById("paused");
+        pEl.textContent = data.paused ? "PAUSED (Blocked)" : "ACTIVE";
+        pEl.style.color = data.paused ? "var(--err)" : "var(--ok)";
+      } catch (e) {
+        log(`Status error: ${e.message}`);
+      }
+    }
+
+    function setBusy(busy) {
+      ["btnPay", "btnOver", "btnUpdate"].forEach(id => document.getElementById(id).disabled = busy);
+    }
+
+    async function agentPay(amountStroops) {
+      setBusy(true);
+      log(`Requesting x402 resource & signing ${amountStroops} stroops via AgentEd25519...`);
+      try {
+        const res = await fetch("/api/demo/agent-pay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amountStroops })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          log(`BLOCKED by __check_auth: ${data.error}`);
+        } else {
+          const hash = data.tx?.hash || data.tx;
+          log(`SUCCESS (HTTP ${data.apiStatus})! Payload: ${JSON.stringify(data.apiBody)}`);
+          if (hash && typeof hash === "string") {
+            log(`Tx: <a href="${explorerBase}/${hash}" target="_blank">${hash}</a>`, true);
+          }
+          await loadStatus();
+        }
+      } catch (e) {
+        log(`Request error: ${e.message}`);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function ownerUpdate() {
+      setBusy(true);
+      const perCallLimit = document.getElementById("newPerCall").value;
+      const dailyLimit = document.getElementById("newDaily").value;
+      const paused = document.getElementById("newPaused").checked;
+      log(`Signing update_policy with 2,560B ML-DSA-44 key (PQ402_GUARD_V1)...`);
+      try {
+        const res = await fetch("/api/demo/owner-update", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ perCallLimit, dailyLimit, paused })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          log(`ML-DSA-44 update failed: ${data.error}`);
+        } else {
+          const hash = data.tx?.hash || data.tx;
+          log(`ML-DSA-44 Policy Updated on Stellar Testnet!`);
+          if (hash && typeof hash === "string") {
+            log(`Tx: <a href="${explorerBase}/${hash}" target="_blank">${hash}</a>`, true);
+          }
+          await loadStatus();
+        }
+      } catch (e) {
+        log(`Update error: ${e.message}`);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    loadStatus();
+  </script>
+</body>
+</html>

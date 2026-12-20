@@ -1,0 +1,25 @@
+{
+  "name": "app",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "demo": "tsx src/demo.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@noble/curves": "^2.5.1",
+    "@noble/post-quantum": "^0.8.0",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}
