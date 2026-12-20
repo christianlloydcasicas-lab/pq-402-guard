@@ -69,6 +69,8 @@ stellar contract build
 cd app
 npm install
 npm run demo
+# Or launch the interactive dashboard at http://localhost:4020:
+npx tsx src/server.ts
 ```
 
 ---
